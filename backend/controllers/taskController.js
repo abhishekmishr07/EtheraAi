@@ -3,9 +3,10 @@ const mongoose = require('mongoose');
 const Task = require('../models/Task');
 const Project = require('../models/Project');
 
-async function userCanAccessProject(userId, projectId) {
+async function userCanAccessProject(userId, projectId, role = 'member') {
   const project = await Project.findById(projectId);
   if (!project) return null;
+  if (role === 'admin') return project;
   const uid = userId.toString();
   const isOwner = project.createdBy.toString() === uid;
   const isMember = project.members.some((m) => m.toString() === uid);
@@ -20,7 +21,7 @@ async function listTasks(req, res, next) {
     let filter = {};
 
     if (projectId) {
-      const project = await userCanAccessProject(userId, projectId);
+      const project = await userCanAccessProject(userId, projectId, req.user.role);
       if (!project) {
         return res.status(403).json({ message: 'Cannot access this project' });
       }
@@ -42,6 +43,41 @@ async function listTasks(req, res, next) {
   }
 }
 
+async function listMyTasks(req, res, next) {
+  try {
+    const tasks = await Task.find({ assignedTo: req.user.userId })
+      .populate('assignedTo', 'name email')
+      .populate('projectId', 'name')
+      .sort({ updatedAt: -1 });
+    res.json(tasks);
+  } catch (e) {
+    next(e);
+  }
+}
+
+async function listProjectTasks(req, res, next) {
+  try {
+    if (req.user.role !== 'admin') {
+      return res.status(403).json({ message: 'Only admins can view full project tasks' });
+    }
+    const { id } = req.params;
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({ message: 'Invalid project id' });
+    }
+    const project = await userCanAccessProject(req.user.userId, id, req.user.role);
+    if (!project) {
+      return res.status(403).json({ message: 'Cannot access this project' });
+    }
+    const tasks = await Task.find({ projectId: id })
+      .populate('assignedTo', 'name email')
+      .populate('projectId', 'name')
+      .sort({ updatedAt: -1 });
+    res.json(tasks);
+  } catch (e) {
+    next(e);
+  }
+}
+
 async function createTask(req, res, next) {
   try {
     const errors = validationResult(req);
@@ -52,7 +88,7 @@ async function createTask(req, res, next) {
       return res.status(403).json({ message: 'Only admins can create tasks' });
     }
     const { title, description, assignedTo, projectId, deadline, status } = req.body;
-    const project = await userCanAccessProject(req.user.userId, projectId);
+    const project = await userCanAccessProject(req.user.userId, projectId, req.user.role);
     if (!project) {
       return res.status(403).json({ message: 'Cannot assign tasks to this project' });
     }
@@ -94,7 +130,7 @@ async function updateTask(req, res, next) {
     if (!task) {
       return res.status(404).json({ message: 'Task not found' });
     }
-    const project = await userCanAccessProject(req.user.userId, task.projectId);
+    const project = await userCanAccessProject(req.user.userId, task.projectId, req.user.role);
     if (!project) {
       return res.status(403).json({ message: 'Cannot access this task' });
     }
@@ -157,7 +193,7 @@ async function deleteTask(req, res, next) {
     if (!task) {
       return res.status(404).json({ message: 'Task not found' });
     }
-    const project = await userCanAccessProject(req.user.userId, task.projectId);
+    const project = await userCanAccessProject(req.user.userId, task.projectId, req.user.role);
     if (!project) {
       return res.status(403).json({ message: 'Cannot delete this task' });
     }
@@ -168,4 +204,4 @@ async function deleteTask(req, res, next) {
   }
 }
 
-module.exports = { listTasks, createTask, updateTask, deleteTask };
+module.exports = { listTasks, listMyTasks, listProjectTasks, createTask, updateTask, deleteTask };

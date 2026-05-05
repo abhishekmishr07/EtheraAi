@@ -52,9 +52,6 @@ async function addMember(req, res, next) {
     if (!project) {
       return res.status(404).json({ message: 'Project not found' });
     }
-    if (project.createdBy.toString() !== req.user.userId) {
-      return res.status(403).json({ message: 'Only the project owner can add members' });
-    }
     const user = await User.findOne({ email: email.toLowerCase() });
     if (!user) {
       return res.status(404).json({ message: 'User with this email not found' });
@@ -75,4 +72,38 @@ async function addMember(req, res, next) {
   }
 }
 
-module.exports = { listProjects, createProject, addMember };
+async function removeMember(req, res, next) {
+  try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ message: errors.array()[0].msg });
+    }
+
+    const { projectId, userId } = req.params;
+    const project = await Project.findById(projectId);
+    if (!project) {
+      return res.status(404).json({ message: 'Project not found' });
+    }
+
+    if (project.createdBy.toString() === userId) {
+      return res.status(400).json({ message: 'Project creator cannot be removed from members' });
+    }
+
+    const before = project.members.length;
+    project.members = project.members.filter((m) => m.toString() !== userId);
+    if (before === project.members.length) {
+      return res.status(404).json({ message: 'User is not a project member' });
+    }
+
+    await project.save();
+    await project.populate([
+      { path: 'createdBy', select: 'name email' },
+      { path: 'members', select: 'name email role' },
+    ]);
+    res.json(project);
+  } catch (e) {
+    next(e);
+  }
+}
+
+module.exports = { listProjects, createProject, addMember, removeMember };

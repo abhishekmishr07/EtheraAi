@@ -1,16 +1,20 @@
 const { Router } = require('express');
 const { body, param, query } = require('express-validator');
 const { authMiddleware } = require('../middleware/auth');
-const { listTasks, createTask, updateTask, deleteTask } = require('../controllers/taskController');
+const { requireRole } = require('../middleware/role');
+const { listTasks, listMyTasks, listProjectTasks, createTask, updateTask, deleteTask } = require('../controllers/taskController');
 
 const router = Router();
 
 router.use(authMiddleware);
 
 router.get('/', [query('projectId').optional().isMongoId().withMessage('Invalid project id')], listTasks);
+router.get('/my', listMyTasks);
+router.get('/project/:id', requireRole('admin'), [param('id').isMongoId().withMessage('Invalid project id')], listProjectTasks);
 
 router.post(
   '/',
+  requireRole('admin'),
   [
     body('title').trim().notEmpty().withMessage('Title is required'),
     body('description').optional().isString(),
@@ -25,7 +29,7 @@ router.post(
   createTask
 );
 
-router.put(
+router.patch(
   '/:id',
   [
     param('id').isMongoId().withMessage('Invalid task id'),
@@ -38,6 +42,6 @@ router.put(
   updateTask
 );
 
-router.delete('/:id', [param('id').isMongoId().withMessage('Invalid task id')], deleteTask);
+router.delete('/:id', requireRole('admin'), [param('id').isMongoId().withMessage('Invalid task id')], deleteTask);
 
 module.exports = router;

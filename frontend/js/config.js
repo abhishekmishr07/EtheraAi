@@ -1,7 +1,8 @@
 /**
- * Backend API base URL.
- * Local dev: http://localhost:5000
- * Production: set before other scripts, e.g. in HTML:
- *   <script>window.API_BASE_URL = 'https://your-api.onrender.com';</script>
+ * API base URL.
+ * Since the Express backend serves the frontend from the same origin,
+ * we default to window.location.origin (same host:port).
+ * Override this only when using a separate deployed API.
+ *   e.g., <script>window.API_BASE_URL = 'https://your-api.onrender.com';</script>
  */
-window.API_BASE_URL = window.API_BASE_URL || 'http://localhost:5000';
+window.API_BASE_URL = window.API_BASE_URL || window.location.origin;

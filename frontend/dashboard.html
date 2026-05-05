@@ -1,168 +1,421 @@
 <!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Ethera Team Task Manager — task dashboard. Abhishek Mishra." />
-    <meta name="author" content="Abhishek Mishra" />
-    <meta name="theme-color" content="#4f46e5" />
-    <title>Dashboard — Ethera Team Task Manager</title>
-    <link
-      rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%234f46e5'/%3E%3Ctext x='16' y='22' text-anchor='middle' fill='white' font-size='15' font-family='system-ui%2CSegoe UI%2Csans-serif' font-weight='600'%3EE%3C/text%3E%3C/svg%3E"
-    />
-    <script src="https://cdn.tailwindcss.com"></script>
-  </head>
-  <body class="min-h-screen bg-slate-50 text-slate-900 antialiased flex flex-col">
-    <div class="bg-indigo-600 text-white text-center text-xs sm:text-sm py-2 px-4">
-      <span class="font-semibold tracking-widest">ETHERA</span>
-      <span class="text-indigo-100"> · Team Task Manager</span>
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <meta name="description" content="Ethera AI — Team Task Manager Dashboard"/>
+  <meta name="theme-color" content="#6366f1"/>
+  <title>Dashboard — EtheraAI</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%236366f1'/%3E%3Ctext x='16' y='22' text-anchor='middle' fill='white' font-size='14' font-family='system-ui' font-weight='700'%3EE%3C/text%3E%3C/svg%3E"/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="stylesheet" href="style.css"/>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <style>
+    .task-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:16px; }
+    .stats-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:16px; margin-bottom:28px; }
+
+    .user-menu-dropdown {
+      position:absolute; top:calc(100% + 8px); right:0; min-width:200px;
+      background:var(--surface); border:1px solid var(--border); border-radius:14px;
+      box-shadow:var(--shadow-lg); padding:8px; z-index:200;
+      opacity:0; pointer-events:none; transform:translateY(-8px);
+      transition:all .2s;
+    }
+    .user-menu-dropdown.open { opacity:1; pointer-events:all; transform:none; }
+    .user-menu-item {
+      display:flex; align-items:center; gap:10px; padding:10px 12px;
+      border-radius:8px; font-size:.85rem; cursor:pointer; color:var(--text);
+      transition:background .15s;
+    }
+    .user-menu-item:hover { background:var(--surface2); }
+    .user-menu-item.danger { color:var(--red); }
+
+    .sidebar-overlay {
+      display:none; position:fixed; inset:0; background:rgba(0,0,0,.4);
+      z-index:49; backdrop-filter:blur(2px);
+    }
+    .sidebar-overlay.show { display:block; }
+
+    .status-select {
+      background:var(--surface2); border:1.5px solid var(--border); border-radius:8px;
+      padding:4px 8px; font-size:.78rem; font-weight:600; color:var(--text);
+      cursor:pointer; outline:none; transition:border-color .2s;
+    }
+    .status-select:focus { border-color:var(--indigo); }
+
+    .empty-state {
+      display:flex; flex-direction:column; align-items:center; justify-content:center;
+      padding:64px 24px; color:var(--text-muted); text-align:center;
+    }
+    .empty-state svg { margin-bottom:16px; opacity:.4; }
+  </style>
+</head>
+<body>
+
+<!-- Sidebar overlay (mobile) -->
+<div class="sidebar-overlay" id="sidebar-overlay"></div>
+
+<!-- SIDEBAR -->
+<div class="sidebar" id="sidebar">
+  <div class="sidebar-logo">
+    <div class="logo-icon">E</div>
+    <span class="logo-text">EtheraAI</span>
+  </div>
+
+  <nav style="flex:1;padding:8px 0;overflow-y:auto;">
+    <div class="sidebar-section"><span>Workspace</span></div>
+    <a class="nav-item active" id="nav-dashboard" href="#">
+      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+      <span class="nav-label">Dashboard</span>
+    </a>
+    <a class="nav-item" id="nav-tasks" href="#">
+      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
+      <span class="nav-label">My Tasks</span>
+    </a>
+    <a class="nav-item" id="nav-projects" href="#">
+      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7a2 2 0 012-2h4l2 3h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg>
+      <span class="nav-label">Projects</span>
+    </a>
+
+    <div class="sidebar-section" style="margin-top:16px;"><span>Projects</span></div>
+    <div id="project-nav-list" style="padding:0 10px;"></div>
+
+    <div class="sidebar-section" id="admin-section" style="margin-top:16px;display:none;"><span>Admin</span></div>
+    <div id="admin-nav-actions" style="display:none;padding:0 10px;"></div>
+  </nav>
+
+  <div style="padding:12px 10px;border-top:1px solid var(--border);">
+    <div class="nav-item" id="sidebar-collapse-btn" style="justify-content:center;">
+      <svg id="collapse-icon" style="width:18px;height:18px;flex-shrink:0;transition:transform .3s;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+      <span class="nav-label" style="margin-left:4px;">Collapse</span>
     </div>
-    <header class="bg-white border-b border-slate-200 sticky top-0 z-10">
-      <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <p class="text-[10px] font-medium text-indigo-600 uppercase tracking-wide">Ethera</p>
-          <h1 class="text-lg font-semibold">Team Task Manager</h1>
-          <p class="text-xs text-slate-500">
-            <span id="user-name"></span>
-            <span class="mx-1">·</span>
-            <span id="user-email"></span>
-            <span
-              id="badge-role"
-              class="ml-2 inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
-            ></span>
-          </p>
+  </div>
+</div>
+
+<!-- MAIN CONTENT -->
+<div class="main-content" id="main-content">
+
+  <!-- TOPBAR -->
+  <div class="topbar">
+    <div style="display:flex;align-items:center;gap:12px;">
+      <!-- Mobile menu -->
+      <button id="mobile-menu-btn" class="btn btn-ghost btn-icon" style="display:none;" aria-label="Menu">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+      </button>
+      <div>
+        <h1 style="font-size:1.15rem;font-weight:700;color:var(--text);" id="page-title">Dashboard</h1>
+        <p style="font-size:.75rem;color:var(--text-muted);" id="page-sub">Welcome back 👋</p>
+      </div>
+    </div>
+
+    <div style="display:flex;align-items:center;gap:12px;">
+      <!-- Search (cosmetic) -->
+      <div style="position:relative;display:flex;align-items:center;" class="hidden md:flex">
+        <svg style="position:absolute;left:10px;color:var(--text-muted);" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+        <input placeholder="Search tasks…" style="background:var(--surface2);border:1.5px solid var(--border);border-radius:10px;padding:7px 12px 7px 34px;font-size:.83rem;outline:none;color:var(--text);width:200px;transition:all .2s;" onfocus="this.style.borderColor='var(--indigo)';this.style.width='240px'" onblur="this.style.borderColor='var(--border)';this.style.width='200px'"/>
+      </div>
+
+      <!-- Dark mode -->
+      <button id="dark-toggle-dash" class="dark-toggle" title="Toggle dark mode"></button>
+
+      <!-- User menu -->
+      <div style="position:relative;">
+        <button id="user-menu-btn" style="display:flex;align-items:center;gap:8px;background:var(--surface2);border:1.5px solid var(--border);border-radius:12px;padding:6px 12px 6px 8px;cursor:pointer;transition:all .2s;" onmouseenter="this.style.borderColor='var(--indigo)'" onmouseleave="this.style.borderColor='var(--border)'">
+          <div class="avatar" id="topbar-avatar" style="width:30px;height:30px;font-size:.8rem;">A</div>
+          <span style="font-size:.83rem;font-weight:600;color:var(--text);" id="topbar-name">Admin</span>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+        <div class="user-menu-dropdown" id="user-dropdown">
+          <div style="padding:12px;border-bottom:1px solid var(--border);margin-bottom:4px;">
+            <div style="font-weight:600;font-size:.875rem;color:var(--text);" id="menu-user-name">Admin</div>
+            <div style="font-size:.75rem;color:var(--text-muted);" id="menu-user-email">admin@test.com</div>
+            <span id="menu-role-badge" style="display:inline-block;margin-top:6px;background:rgba(99,102,241,.12);color:var(--indigo);padding:2px 10px;border-radius:999px;font-size:.7rem;font-weight:700;">Admin</span>
+          </div>
+          <div class="user-menu-item danger" id="btn-logout">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+            Sign out
+          </div>
         </div>
-        <button
-          type="button"
-          id="btn-logout"
-          class="text-sm font-medium text-slate-600 hover:text-slate-900"
-        >
-          Log out
+      </div>
+    </div>
+  </div>
+
+  <!-- PAGE BODY -->
+  <div class="page-body" id="page-body">
+
+    <!-- STAT CARDS -->
+    <div class="stats-grid" id="stats-grid">
+      <div class="stat-card card-indigo fade-up delay-1" id="stat-total">
+        <div class="skeleton" style="width:48px;height:48px;border-radius:12px;margin-bottom:16px;"></div>
+        <div class="skeleton" style="width:60px;height:32px;border-radius:8px;margin-bottom:8px;"></div>
+        <div class="skeleton" style="width:100px;height:16px;border-radius:6px;"></div>
+      </div>
+      <div class="stat-card card-emerald fade-up delay-2" id="stat-completed">
+        <div class="skeleton" style="width:48px;height:48px;border-radius:12px;margin-bottom:16px;"></div>
+        <div class="skeleton" style="width:60px;height:32px;border-radius:8px;margin-bottom:8px;"></div>
+        <div class="skeleton" style="width:100px;height:16px;border-radius:6px;"></div>
+      </div>
+      <div class="stat-card card-amber fade-up delay-3" id="stat-pending">
+        <div class="skeleton" style="width:48px;height:48px;border-radius:12px;margin-bottom:16px;"></div>
+        <div class="skeleton" style="width:60px;height:32px;border-radius:8px;margin-bottom:8px;"></div>
+        <div class="skeleton" style="width:100px;height:16px;border-radius:6px;"></div>
+      </div>
+      <div class="stat-card card-red fade-up delay-4" id="stat-overdue">
+        <div class="skeleton" style="width:48px;height:48px;border-radius:12px;margin-bottom:16px;"></div>
+        <div class="skeleton" style="width:60px;height:32px;border-radius:8px;margin-bottom:8px;"></div>
+        <div class="skeleton" style="width:100px;height:16px;border-radius:6px;"></div>
+      </div>
+    </div>
+
+    <!-- TASKS SECTION -->
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:12px;">
+      <div>
+        <h2 style="font-size:1.1rem;font-weight:700;color:var(--text);" id="tasks-section-title">Tasks</h2>
+        <p style="font-size:.78rem;color:var(--text-muted);margin-top:2px;">
+          <span id="tasks-project-label">Select a project to view tasks</span>
+        </p>
+      </div>
+      <!-- Progress bar -->
+      <div id="progress-wrap" style="display:none;min-width:200px;">
+        <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
+          <span style="font-size:.75rem;color:var(--text-muted);">Progress</span>
+          <span style="font-size:.75rem;font-weight:700;color:var(--emerald);" id="progress-pct">0%</span>
+        </div>
+        <div class="progress-bar">
+          <div class="progress-fill" id="progress-fill" style="background:linear-gradient(90deg,var(--indigo),var(--emerald));width:0%;"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Filter row -->
+    <div id="filter-row" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px;">
+      <button class="btn btn-ghost btn-sm filter-btn active-filter" data-filter="all">All</button>
+      <button class="btn btn-ghost btn-sm filter-btn" data-filter="pending">Pending</button>
+      <button class="btn btn-ghost btn-sm filter-btn" data-filter="in-progress">In Progress</button>
+      <button class="btn btn-ghost btn-sm filter-btn" data-filter="completed">Completed</button>
+      <button class="btn btn-ghost btn-sm filter-btn" data-filter="overdue">Overdue</button>
+    </div>
+
+    <div id="task-grid" class="task-grid"></div>
+
+    <div id="task-empty" class="hidden">
+      <div class="empty-state">
+        <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
+        <h3 style="font-size:1rem;font-weight:600;margin-bottom:6px;">No tasks found</h3>
+        <p style="font-size:.85rem;">No tasks match the current filter for this project.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- FAB (Admin only) -->
+<button class="fab hidden" id="fab-new-task" title="Create task" aria-label="Create new task">
+  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+</button>
+
+<!-- MODAL: New Project -->
+<div class="modal-overlay" id="modal-project">
+  <div class="modal-box">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:24px;">
+      <h3 style="font-size:1.2rem;font-weight:700;">Create Project</h3>
+      <button data-close-modal="modal-project" class="btn btn-ghost btn-icon">✕</button>
+    </div>
+    <form id="form-new-project" style="display:flex;flex-direction:column;gap:16px;">
+      <div class="input-wrap">
+        <input id="project-name" type="text" required placeholder=" " class="field"/>
+        <label for="project-name">Project name</label>
+      </div>
+      <div class="input-wrap">
+        <textarea id="project-desc" rows="3" placeholder=" " class="field" style="resize:vertical;"></textarea>
+        <label for="project-desc">Description (optional)</label>
+      </div>
+      <div style="display:flex;gap:10px;justify-content:flex-end;">
+        <button type="button" data-close-modal="modal-project" class="btn btn-ghost">Cancel</button>
+        <button type="submit" class="btn btn-primary">Create Project</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL: Add Member -->
+<div class="modal-overlay" id="modal-member">
+  <div class="modal-box">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:24px;">
+      <h3 style="font-size:1.2rem;font-weight:700;">Add Team Member</h3>
+      <button data-close-modal="modal-member" class="btn btn-ghost btn-icon">✕</button>
+    </div>
+    <p style="font-size:.85rem;color:var(--text-muted);margin-bottom:20px;">Add a registered user to the selected project by their email address.</p>
+    <form id="form-add-member" style="display:flex;flex-direction:column;gap:16px;">
+      <div class="input-wrap">
+        <input id="member-email" type="email" required placeholder=" " class="field"/>
+        <label for="member-email">Member email</label>
+      </div>
+      <div style="display:flex;gap:10px;justify-content:flex-end;">
+        <button type="button" data-close-modal="modal-member" class="btn btn-ghost">Cancel</button>
+        <button type="submit" class="btn btn-primary">Add Member</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL: New Task -->
+<div class="modal-overlay" id="modal-task">
+  <div class="modal-box">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:24px;">
+      <h3 style="font-size:1.2rem;font-weight:700;">Create Task</h3>
+      <button data-close-modal="modal-task" class="btn btn-ghost btn-icon">✕</button>
+    </div>
+    <form id="form-new-task" style="display:flex;flex-direction:column;gap:16px;">
+      <div class="input-wrap">
+        <input id="task-title" type="text" required placeholder=" " class="field"/>
+        <label for="task-title">Task title</label>
+      </div>
+      <div class="input-wrap">
+        <textarea id="task-description" rows="3" placeholder=" " class="field" style="resize:vertical;"></textarea>
+        <label for="task-description">Description (optional)</label>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px;">
+        <label style="font-size:.82rem;font-weight:600;color:var(--text-muted);">Assign to</label>
+        <select id="task-assignee" required class="field" style="cursor:pointer;"></select>
+      </div>
+      <div class="input-wrap">
+        <input id="task-deadline" type="datetime-local" placeholder=" " class="field"/>
+        <label for="task-deadline">Deadline (optional)</label>
+      </div>
+      <div style="display:flex;gap:10px;justify-content:flex-end;">
+        <button type="button" data-close-modal="modal-task" class="btn btn-ghost">Cancel</button>
+        <button type="submit" class="btn btn-primary">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/></svg>
+          Create Task
         </button>
       </div>
-    </header>
+    </form>
+  </div>
+</div>
 
-    <main class="flex-1 max-w-6xl mx-auto px-4 py-6 flex flex-col lg:flex-row gap-6 w-full">
-      <aside class="w-full lg:w-56 shrink-0">
-        <div class="bg-white rounded-xl border border-slate-200 p-4">
-          <h2 class="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-3">Projects</h2>
-          <div id="project-list" class="space-y-1"></div>
-        </div>
-        <div id="admin-bar" class="hidden mt-4 space-y-2">
-          <button
-            type="button"
-            id="btn-new-project"
-            class="w-full rounded-lg bg-indigo-600 text-white text-sm font-medium py-2 hover:bg-indigo-700"
-          >
-            New project
-          </button>
-          <button
-            type="button"
-            id="btn-add-member"
-            class="w-full rounded-lg border border-slate-300 text-slate-700 text-sm font-medium py-2 hover:bg-slate-50"
-          >
-            Add team member
-          </button>
-          <button
-            type="button"
-            id="btn-new-task"
-            class="w-full rounded-lg bg-emerald-600 text-white text-sm font-medium py-2 hover:bg-emerald-700"
-          >
-            Create task
-          </button>
-        </div>
-      </aside>
+<!-- Toast -->
+<div id="toast-container"></div>
 
-      <section class="flex-1 min-w-0">
-        <div class="flex items-center justify-between mb-4">
-          <h2 class="text-lg font-semibold">Tasks</h2>
-          <p class="text-xs text-slate-500">Overdue tasks are highlighted in red.</p>
-        </div>
-        <p id="task-empty" class="hidden text-sm text-slate-500 py-8 text-center bg-white rounded-xl border border-dashed border-slate-200">
-          No tasks in this project yet.
-        </p>
-        <div id="task-grid" class="grid gap-4 sm:grid-cols-1 md:grid-cols-2"></div>
-      </section>
-    </main>
+<script src="js/config.js"></script>
+<script>
+  /* ── Dark mode ── */
+  const html = document.documentElement;
+  if (localStorage.getItem('theme') === 'dark') html.classList.add('dark');
+  const dashToggle = document.getElementById('dark-toggle-dash');
+  dashToggle.classList.toggle('on', html.classList.contains('dark'));
+  dashToggle.addEventListener('click', () => {
+    html.classList.toggle('dark');
+    dashToggle.classList.toggle('on');
+    localStorage.setItem('theme', html.classList.contains('dark') ? 'dark' : 'light');
+  });
 
-    <footer class="mt-auto border-t border-slate-200 bg-white py-4">
-      <div class="max-w-6xl mx-auto px-4 text-center text-xs text-slate-500">
-        <p>
-          <strong class="text-slate-700">Abhishek Mishra</strong> — Ethera · Software Developer portfolio
-        </p>
-      </div>
-    </footer>
+  /* ── Sidebar collapse ── */
+  const sidebar = document.getElementById('sidebar');
+  const mainContent = document.getElementById('main-content');
+  const collapseBtn = document.getElementById('sidebar-collapse-btn');
+  const collapseIcon = document.getElementById('collapse-icon');
+  const overlay = document.getElementById('sidebar-overlay');
+  const mobileBtn = document.getElementById('mobile-menu-btn');
+  let collapsed = false;
 
-    <!-- Modal: New project -->
-    <div id="modal-project" class="modal hidden fixed inset-0 z-20 flex items-center justify-center p-4 bg-black/40">
-      <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-6">
-        <h3 class="font-semibold text-lg mb-4">New project</h3>
-        <form id="form-new-project" class="space-y-4">
-          <div>
-            <label class="block text-sm font-medium mb-1">Name</label>
-            <input id="project-name" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-          </div>
-          <div>
-            <label class="block text-sm font-medium mb-1">Description</label>
-            <textarea id="project-desc" rows="3" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"></textarea>
-          </div>
-          <div class="flex justify-end gap-2 pt-2">
-            <button type="button" data-close-modal class="px-4 py-2 text-sm text-slate-600">Cancel</button>
-            <button type="submit" class="px-4 py-2 text-sm rounded-lg bg-indigo-600 text-white">Create</button>
-          </div>
-        </form>
-      </div>
-    </div>
+  collapseBtn.addEventListener('click', () => {
+    collapsed = !collapsed;
+    sidebar.classList.toggle('collapsed', collapsed);
+    mainContent.classList.toggle('sidebar-collapsed', collapsed);
+    collapseIcon.style.transform = collapsed ? 'rotate(180deg)' : '';
+  });
 
-    <!-- Modal: Add member -->
-    <div id="modal-member" class="modal hidden fixed inset-0 z-20 flex items-center justify-center p-4 bg-black/40">
-      <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-6">
-        <h3 class="font-semibold text-lg mb-2">Add team member</h3>
-        <p class="text-xs text-slate-500 mb-4">Adds a registered user to the selected project by email.</p>
-        <form id="form-add-member" class="space-y-4">
-          <div>
-            <label class="block text-sm font-medium mb-1">Member email</label>
-            <input id="member-email" type="email" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-          </div>
-          <div class="flex justify-end gap-2 pt-2">
-            <button type="button" data-close-modal class="px-4 py-2 text-sm text-slate-600">Cancel</button>
-            <button type="submit" class="px-4 py-2 text-sm rounded-lg bg-indigo-600 text-white">Add</button>
-          </div>
-        </form>
-      </div>
-    </div>
+  // Mobile
+  function isMobile() { return window.innerWidth <= 768; }
+  function applyMobileLayout() {
+    if (isMobile()) {
+      mobileBtn.style.display = 'flex';
+      mainContent.classList.add('sidebar-hidden');
+    } else {
+      mobileBtn.style.display = 'none';
+      mainContent.classList.remove('sidebar-hidden');
+      sidebar.classList.remove('mobile-open');
+      overlay.classList.remove('show');
+    }
+  }
+  applyMobileLayout();
+  window.addEventListener('resize', applyMobileLayout);
 
-    <!-- Modal: New task -->
-    <div id="modal-task" class="modal hidden fixed inset-0 z-20 flex items-center justify-center p-4 bg-black/40">
-      <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-6 max-h-[90vh] overflow-y-auto">
-        <h3 class="font-semibold text-lg mb-4">Create task</h3>
-        <form id="form-new-task" class="space-y-4">
-          <div>
-            <label class="block text-sm font-medium mb-1">Title</label>
-            <input id="task-title" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-          </div>
-          <div>
-            <label class="block text-sm font-medium mb-1">Description</label>
-            <textarea id="task-description" rows="3" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"></textarea>
-          </div>
-          <div>
-            <label class="block text-sm font-medium mb-1">Assign to</label>
-            <select id="task-assignee" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"></select>
-          </div>
-          <div>
-            <label class="block text-sm font-medium mb-1">Deadline</label>
-            <input id="task-deadline" type="datetime-local" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-          </div>
-          <div class="flex justify-end gap-2 pt-2">
-            <button type="button" data-close-modal class="px-4 py-2 text-sm text-slate-600">Cancel</button>
-            <button type="submit" class="px-4 py-2 text-sm rounded-lg bg-emerald-600 text-white">Create task</button>
-          </div>
-        </form>
-      </div>
-    </div>
+  mobileBtn.addEventListener('click', () => {
+    sidebar.classList.toggle('mobile-open');
+    overlay.classList.toggle('show');
+  });
+  overlay.addEventListener('click', () => {
+    sidebar.classList.remove('mobile-open');
+    overlay.classList.remove('show');
+  });
 
-    <script src="js/config.js"></script>
-    <script type="module" src="js/dashboard.js"></script>
-  </body>
+  /* ── Modals ── */
+  function openModal(id) {
+    document.getElementById(id)?.classList.add('open');
+  }
+  function closeModal(id) {
+    document.getElementById(id)?.classList.remove('open');
+  }
+  document.querySelectorAll('[data-close-modal]').forEach(btn => {
+    btn.addEventListener('click', () => closeModal(btn.dataset.closeModal));
+  });
+  document.querySelectorAll('.modal-overlay').forEach(overlay => {
+    overlay.addEventListener('click', e => { if(e.target===overlay) closeModal(overlay.id); });
+  });
+
+  /* ── Toast ── */
+  function toast(msg, type='info') {
+    const icons = { success:'✅', error:'❌', info:'ℹ️' };
+    const el = document.createElement('div');
+    el.className = `toast ${type}`;
+    el.innerHTML = `<span>${icons[type]}</span><span>${msg}</span>`;
+    document.getElementById('toast-container').appendChild(el);
+    setTimeout(() => { el.style.animation='toast-out .3s forwards'; setTimeout(()=>el.remove(),300); }, 3500);
+  }
+
+  /* ── User menu ── */
+  const userMenuBtn = document.getElementById('user-menu-btn');
+  const userDropdown = document.getElementById('user-dropdown');
+  userMenuBtn.addEventListener('click', e => { e.stopPropagation(); userDropdown.classList.toggle('open'); });
+  document.addEventListener('click', () => userDropdown.classList.remove('open'));
+
+  /* ── Filter pills ── */
+  let activeFilter = 'all';
+  document.querySelectorAll('.filter-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      activeFilter = btn.dataset.filter;
+      document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active-filter','btn-primary'));
+      btn.classList.add('active-filter','btn-primary');
+      if(window._renderTasks) window._renderTasks();
+    });
+  });
+  // Style active filter button
+  document.querySelectorAll('.filter-btn').forEach(b => {
+    b.addEventListener('click', function(){
+      document.querySelectorAll('.filter-btn').forEach(x=>{
+        x.style.background=''; x.style.color=''; x.style.borderColor='';
+      });
+      this.style.background='linear-gradient(135deg,var(--indigo),var(--violet))';
+      this.style.color='#fff'; this.style.borderColor='transparent';
+    });
+  });
+  // Init first
+  document.querySelector('[data-filter="all"]').style.cssText='background:linear-gradient(135deg,var(--indigo),var(--violet));color:#fff;border-color:transparent;';
+
+  /* ── GSAP entrance ── */
+  if(window.gsap) {
+    gsap.from('.topbar',{y:-20,opacity:0,duration:.5,ease:'power2.out'});
+    gsap.from('#sidebar',{x:-30,opacity:0,duration:.5,ease:'power2.out',delay:.1});
+  }
+
+  /* ── Expose helpers to dashboard.js ── */
+  window._openModal = openModal;
+  window._closeModal = closeModal;
+  window._toast = toast;
+  window._getActiveFilter = () => activeFilter;
+</script>
+<script type="module" src="js/dashboard.js"></script>
+</body>
 </html>
